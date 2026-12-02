@@ -24,7 +24,7 @@ gate **G0**). Until written permission exists, this build runs only against the 
 for ChatGPT without it. The ChatGPT UI profile ships unverified (`verified: false`).
 
 What is verified, and how: [docs/test-evidence/2026-12-02.md](docs/test-evidence/2026-12-02.md).
-In short, 60 automated tests pass, plus a full-stack session in the real pinned container
+In short, 62 automated tests pass, plus a full-stack session in the real pinned container
 (extension-driven Voice start, isolated channels, spoken-stop, verified master, archive
 download). **Not verified:** an actual iPhone (G1), VPS network, ChatGPT itself (G2, needs G0),
 human-voice stop phrase, 75-minute endurance (G4).
@@ -39,6 +39,9 @@ make dev-stack-test       # full recording session inside the real browser conta
 
 Production: [deploy/host/README.md](deploy/host/README.md) (VPS, firewall, VPN), then
 [docs/runbook.md](docs/runbook.md).
+
+Continuing the work (people or AI agents): start with [AGENTS.md](AGENTS.md), which covers the
+current state, how to test, open gates and known traps.
 
 ## Repository
 
