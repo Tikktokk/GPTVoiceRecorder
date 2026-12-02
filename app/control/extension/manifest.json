@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Voice Recorder Controller",
+  "version": "0.1.0",
+  "description": "Reports the visible Voice UI state to the local recorder and presses the visible Start/End Voice controls on request. Talks only to 127.0.0.1.",
+  "host_permissions": ["http://127.0.0.1:47811/*"],
+  "background": {"service_worker": "sw.js"},
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "http://127.0.0.1:47811/testvoice/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

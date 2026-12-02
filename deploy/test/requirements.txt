@@ -1,0 +1,9 @@
+# Pinned test dependencies (resolved 2026-12-02 on python:3.13-slim-trixie)
+-r ../gateway/requirements.txt
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+pytest-aiohttp==1.1.1
+pytest-asyncio==1.5.0

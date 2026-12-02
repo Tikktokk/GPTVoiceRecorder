@@ -1,0 +1,5 @@
+#!/bin/sh
+# Supervisor IPC client for Selkies connect/disconnect hooks and operators:
+#   voicerec-notify viewer connected|disconnected | status | stop | devices
+cd /opt/voicerec || exit 1
+exec /usr/bin/python3 -m app.supervisor.notify "$@"

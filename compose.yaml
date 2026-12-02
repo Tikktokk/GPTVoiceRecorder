@@ -1,0 +1,168 @@
+# Remote ChatGPT Voice Recorder: pinned services, private networks, persistent volumes.
+#   docker compose up -d --build        (see docs/runbook.md first: secrets, host dirs, G0)
+# Only Caddy publishes ports. The viewer, gateway and supervisor are never exposed directly.
+name: voicerec
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  browser:
+    build:
+      context: .
+      dockerfile: deploy/browser/Dockerfile
+      args:
+        WAKEWORD: "${VOICEREC_WAKEWORD_BUILD:-0}"   # 1 = include openWakeWord (spoken stop phrase)
+    image: voicerec-browser:0.1.0
+    restart: unless-stopped
+    shm_size: 1gb
+    stop_grace_period: 300s        # lets an active session finish and finalise on shutdown
+    security_opt: [ "no-new-privileges:true" ]
+    networks: [ proxy, egress ]
+    logging: *logging
+    environment:
+      PUID: "${VOICEREC_UID:-1000}"
+      PGID: "${VOICEREC_GID:-1000}"
+      TZ: "${TZ:-Etc/UTC}"
+      TITLE: "Voice Recorder"
+      SUBFOLDER: /desktop/
+      START_DOCKER: "false"
+      HARDEN_DESKTOP: "true"
+      NO_GAMEPAD: "true"
+      NO_WEBCAM: "true"
+      # s6: give the supervisor time to stop and finalise an active session on shutdown
+      S6_SERVICES_GRACETIME: "240000"
+      S6_KILL_GRACETIME: "5000"
+      # --- Selkies viewer: audio both ways, everything else off and locked ---
+      SELKIES_MODE: "${SELKIES_MODE:-websockets}"
+      SELKIES_ALLOWED_ORIGINS: "${VOICEREC_PUBLIC_ORIGIN:?set VOICEREC_PUBLIC_ORIGIN in .env}"
+      SELKIES_FRAME_ANCESTORS: "'self'"
+      SELKIES_AUDIO_ENABLED: "true|locked"
+      SELKIES_AUDIO_ON_START: "true"
+      SELKIES_MICROPHONE_ENABLED: "true|locked"
+      SELKIES_MICROPHONE_ON_START: "true"
+      SELKIES_COMMAND_ENABLED: "false|locked"
+      SELKIES_FILE_TRANSFERS: "none"
+      SELKIES_ENABLE_CLIPBOARD: "${SELKIES_ENABLE_CLIPBOARD:-false}"
+      SELKIES_ENABLE_BINARY_CLIPBOARD: "false|locked"
+      SELKIES_PRINTING_ENABLED: "false|locked"
+      SELKIES_ENABLE_SHARING: "false|locked"
+      SELKIES_ENABLE_COLLAB: "false|locked"
+      SELKIES_ENABLE_SHARED: "false|locked"
+      SELKIES_ENABLE_PLAYER2: "false|locked"
+      SELKIES_ENABLE_PLAYER3: "false|locked"
+      SELKIES_ENABLE_PLAYER4: "false|locked"
+      SELKIES_GAMEPAD_ENABLED: "false|locked"
+      SELKIES_WEBCAM_ENABLED: "false|locked"
+      SELKIES_UI_SIDEBAR_SHOW_FILES: "false|locked"
+      SELKIES_UI_SIDEBAR_SHOW_APPS: "false|locked"
+      SELKIES_UI_SIDEBAR_SHOW_SHARING: "false|locked"
+      SELKIES_RUN_AFTER_CONNECT: "voicerec-notify viewer connected"
+      SELKIES_RUN_AFTER_DISCONNECT: "voicerec-notify viewer disconnected"
+      # --- recorder supervisor ---
+      VOICEREC_TARGET: "${VOICEREC_TARGET:-test}"
+      VOICEREC_G0_APPROVED: "${VOICEREC_G0_APPROVED:-false}"
+      VOICEREC_CONTROL_MODE: "${VOICEREC_CONTROL_MODE:-manual}"
+      VOICEREC_DETECTOR: "${VOICEREC_DETECTOR:-tone}"
+      VOICEREC_STOP_TWO_STAGE: "${VOICEREC_STOP_TWO_STAGE:-false}"
+      VOICEREC_STOP_MODEL: "${VOICEREC_STOP_MODEL:-hey_jarvis}"
+      VOICEREC_STOP_THRESHOLD: "${VOICEREC_STOP_THRESHOLD:-0.5}"
+      VOICEREC_SEGMENT_SECONDS: "${VOICEREC_SEGMENT_SECONDS:-15}"
+      VOICEREC_HARD_TIMEOUT_SECONDS: "${VOICEREC_HARD_TIMEOUT_SECONDS:-7200}"
+      VOICEREC_DISCONNECT_GRACE_SECONDS: "${VOICEREC_DISCONNECT_GRACE_SECONDS:-15}"
+      VOICEREC_LISTENING_COPY: "${VOICEREC_LISTENING_COPY:-true}"
+      VOICEREC_DISK_WARN_GB: "${VOICEREC_DISK_WARN_GB:-20}"
+      VOICEREC_DISK_REJECT_GB: "${VOICEREC_DISK_REJECT_GB:-5}"
+      VOICEREC_DISK_STOP_GB: "${VOICEREC_DISK_STOP_GB:-2}"
+      VOICEREC_IPC_SOCKET: /run/voicerec-ipc/supervisor.sock
+      VOICEREC_RECORDINGS_DIR: /srv/voice-recorder/recordings
+      VOICEREC_STATE_DIR: /srv/voice-recorder/state
+      VOICEREC_LOG_LEVEL: "${VOICEREC_LOG_LEVEL:-INFO}"
+    volumes:
+      - type: bind
+        source: ${VOICEREC_DATA_ROOT:-/srv/voice-recorder}/profile
+        target: /config
+      - type: bind
+        source: ${VOICEREC_DATA_ROOT:-/srv/voice-recorder}/recordings
+        target: /srv/voice-recorder/recordings
+      - type: bind
+        source: ${VOICEREC_DATA_ROOT:-/srv/voice-recorder}/state
+        target: /srv/voice-recorder/state
+      - ipc:/run/voicerec-ipc
+      - type: tmpfs
+        target: /run/voicerec
+        tmpfs: { size: 4m, mode: 0700 }
+
+  gateway:
+    build:
+      context: .
+      dockerfile: deploy/gateway/Dockerfile
+    image: voicerec-gateway:0.1.0
+    restart: unless-stopped
+    user: "10001:10001"
+    group_add: [ "${VOICEREC_GID:-1000}" ]   # socket + read-only recordings via the PGID group
+    read_only: true
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    networks: [ proxy ]
+    logging: *logging
+    depends_on: [ browser ]
+    environment:
+      VOICEREC_PUBLIC_ORIGIN: "${VOICEREC_PUBLIC_ORIGIN:?set VOICEREC_PUBLIC_ORIGIN in .env}"
+      VOICEREC_TARGET: "${VOICEREC_TARGET:-test}"
+      VOICEREC_G0_APPROVED: "${VOICEREC_G0_APPROVED:-false}"
+      VOICEREC_GATEWAY_LISTEN: "0.0.0.0:8080"
+      VOICEREC_GATEWAY_DB: /srv/voice-recorder/gateway/auth.sqlite3
+      VOICEREC_RECORDINGS_DIR: /srv/voice-recorder/recordings
+      VOICEREC_IPC_SOCKET: /run/voicerec-ipc/supervisor.sock
+      VOICEREC_OWNER_PASSWORD_HASH_FILE: /run/secrets/owner_password_hash
+      VOICEREC_SESSION_MAX_AGE_DAYS: "${VOICEREC_SESSION_MAX_AGE_DAYS:-30}"
+      VOICEREC_SESSION_IDLE_DAYS: "${VOICEREC_SESSION_IDLE_DAYS:-7}"
+      VOICEREC_REAUTH_MINUTES: "${VOICEREC_REAUTH_MINUTES:-10}"
+      VOICEREC_LOG_LEVEL: "${VOICEREC_LOG_LEVEL:-INFO}"
+    secrets: [ owner_password_hash ]
+    volumes:
+      - type: bind
+        source: ${VOICEREC_DATA_ROOT:-/srv/voice-recorder}/recordings
+        target: /srv/voice-recorder/recordings
+        read_only: true
+      - type: bind
+        source: ${VOICEREC_DATA_ROOT:-/srv/voice-recorder}/gateway
+        target: /srv/voice-recorder/gateway
+      - ipc:/run/voicerec-ipc
+    tmpfs: [ /tmp ]
+
+  caddy:
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: unless-stopped
+    cap_drop: [ ALL ]
+    cap_add: [ NET_BIND_SERVICE ]
+    security_opt: [ "no-new-privileges:true" ]
+    networks: [ proxy, egress ]
+    logging: *logging
+    depends_on: [ gateway ]
+    ports:
+      - "${VOICEREC_BIND_ADDR:-0.0.0.0}:80:80"
+      - "${VOICEREC_BIND_ADDR:-0.0.0.0}:443:443"
+    environment:
+      VOICEREC_DOMAIN: "${VOICEREC_DOMAIN:?set VOICEREC_DOMAIN in .env}"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+networks:
+  proxy:              # caddy <-> gateway <-> browser; no route to the internet
+    internal: true
+  egress:             # internet access for ACME (caddy) and the remote browser only
+    driver: bridge
+
+volumes:
+  ipc:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  owner_password_hash:
+    file: ./secrets/owner_password_hash

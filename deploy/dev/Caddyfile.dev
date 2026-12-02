@@ -1,0 +1,19 @@
+# Local development only: plain HTTP on 127.0.0.1:8765, same routing as deploy/caddy/Caddyfile.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	@viewer path /desktop /desktop/*
+	handle @viewer {
+		forward_auth gateway:8080 {
+			uri /auth/verify
+		}
+		reverse_proxy browser:3000
+	}
+
+	handle {
+		reverse_proxy gateway:8080
+	}
+}

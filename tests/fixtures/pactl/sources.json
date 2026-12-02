@@ -1,0 +1,98 @@
+[
+ {
+  "index": 1,
+  "state": "RUNNING",
+  "name": "output.monitor",
+  "description": "Monitor of output",
+  "driver": "module-null-sink.c",
+  "sample_specification": "s16le 2ch 44100Hz",
+  "channel_map": "front-left,front-right",
+  "owner_module": 17,
+  "mute": false,
+  "volume": {
+   "front-left": {
+    "value": 65536,
+    "value_percent": "100%",
+    "db": "0.00 dB"
+   },
+   "front-right": {
+    "value": 65536,
+    "value_percent": "100%",
+    "db": "0.00 dB"
+   }
+  },
+  "balance": 0.0,
+  "base_volume": {
+   "value": 65536,
+   "value_percent": "100%",
+   "db": "0.00 dB"
+  },
+  "monitor_source": "output",
+  "latency": {
+   "actual": 0.0,
+   "configured": 2000000.0
+  },
+  "flags": [
+   "DECIBEL_VOLUME",
+   "LATENCY"
+  ],
+  "properties": {
+   "device.description": "Monitor of output",
+   "device.class": "monitor",
+   "device.icon_name": "audio-input-microphone"
+  },
+  "ports": [],
+  "active_port": null,
+  "formats": [
+   "pcm"
+  ]
+ },
+ {
+  "index": 2,
+  "state": "IDLE",
+  "name": "input.monitor",
+  "description": "Monitor of input",
+  "driver": "module-null-sink.c",
+  "sample_specification": "s16le 2ch 44100Hz",
+  "channel_map": "front-left,front-right",
+  "owner_module": 18,
+  "mute": false,
+  "volume": {
+   "front-left": {
+    "value": 65536,
+    "value_percent": "100%",
+    "db": "0.00 dB"
+   },
+   "front-right": {
+    "value": 65536,
+    "value_percent": "100%",
+    "db": "0.00 dB"
+   }
+  },
+  "balance": 0.0,
+  "base_volume": {
+   "value": 65536,
+   "value_percent": "100%",
+   "db": "0.00 dB"
+  },
+  "monitor_source": "input",
+  "latency": {
+   "actual": 0.0,
+   "configured": 2000000.0
+  },
+  "flags": [
+   "DECIBEL_VOLUME",
+   "LATENCY"
+  ],
+  "properties": {
+   "device.description": "Monitor of input",
+   "device.class": "monitor",
+   "device.icon_name": "audio-input-microphone"
+  },
+  "ports": [],
+  "active_port": null,
+  "formats": [
+   "pcm"
+  ]
+ }
+]

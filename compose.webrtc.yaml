@@ -1,0 +1,13 @@
+# Optional WebRTC transport (spec section 6, step 5). WebSocket mode is the baseline.
+#   docker compose -f compose.yaml -f compose.webrtc.yaml up -d
+# WebRTC media does not pass through Caddy: UDP 59000 must reach the browser container
+# unchanged. Allow it in the Hostinger and host firewalls only for the networks you use
+# (or only on the VPN interface). Verify the selected ICE path from the phone.
+services:
+  browser:
+    environment:
+      SELKIES_MODE: webrtc
+      SELKIES_WEBRTC_UDP_MUX_PORT: "59000"
+      SELKIES_WEBRTC_PUBLIC_IP: "${SELKIES_WEBRTC_PUBLIC_IP:?set the VPS public (or VPN) IP}"
+    ports:
+      - "${VOICEREC_WEBRTC_BIND_ADDR:-0.0.0.0}:59000:59000/udp"

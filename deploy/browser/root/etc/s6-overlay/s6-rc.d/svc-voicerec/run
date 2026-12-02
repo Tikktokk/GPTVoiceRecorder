@@ -1,0 +1,27 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+# Recorder supervisor (state machine, recorder, stop detector, IPC). Runs as the desktop user.
+
+# Wait for the sound server that svc-pulseaudio starts.
+for _ in $(seq 1 60); do
+  if [ -f /defaults/pid ] && s6-setuidgid abc pactl info > /dev/null 2>&1; then
+    break
+  fi
+  sleep 0.5
+done
+
+cd /opt/voicerec || exit 1
+umask 0027
+# The optional wake-word build adds a venv (same Python, extra packages); use it when present.
+PY=/usr/bin/python3
+[ -x /opt/voicerec/venv/bin/python3 ] && PY=/opt/voicerec/venv/bin/python3
+
+# A configuration error (for example TARGET=chatgpt without G0) is not retried quickly.
+if ! s6-setuidgid abc "$PY" -c \
+    'from app.common.config import Settings; Settings.from_env()' 2>&1; then
+  echo "[svc-voicerec] invalid configuration; fix .env and restart. Retrying in 60 s." >&2
+  sleep 60
+  exit 1
+fi
+
+exec s6-setuidgid abc "$PY" -m app.supervisor

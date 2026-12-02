@@ -1,0 +1,9 @@
+.git
+**/__pycache__
+**/*.pyc
+.env
+secrets/
+data/
+*.mka
+*.flac
+*.opus

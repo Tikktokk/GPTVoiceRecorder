@@ -1,0 +1,13 @@
+{
+  "name": "testvoice",
+  "description": "Local synthetic Voice page served by the bridge on container loopback. The authorised pre-G0 target.",
+  "verified": true,
+  "verified_note": "Matches app/control/testvoice/index.html shipped in this repository.",
+  "url_patterns": ["^http://127\\.0\\.0\\.1:47811/testvoice/?$"],
+  "start_labels": ["^start voice mode$"],
+  "end_labels": ["^end voice mode$"],
+  "blocking": [
+    {"name": "login", "selectors": ["[data-voicerec-test='login']"]},
+    {"name": "limit", "text": ["you've reached the usage limit"]}
+  ]
+}

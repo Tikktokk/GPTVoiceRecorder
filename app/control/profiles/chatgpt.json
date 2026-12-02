@@ -1,0 +1,13 @@
+{
+  "name": "chatgpt",
+  "description": "chatgpt.com web Voice. UNVERIFIED: labels are placeholders until the owner inspects the live UI after G0 (docs/runbook.md, 'Verify the ChatGPT UI profile').",
+  "verified": false,
+  "verified_note": "Set to true only after G0 approval and a manual inspection of the current accessible names of the Voice start/end buttons; record the date and Chromium version in docs/test-evidence/.",
+  "url_patterns": ["^https://chatgpt\\.com/"],
+  "start_labels": ["^start voice", "^use voice mode$", "^voice mode$"],
+  "end_labels": ["^end voice", "^stop voice", "^end$"],
+  "blocking": [
+    {"name": "login", "text": ["^log in$", "^sign up$"], "buttons_only": true},
+    {"name": "limit", "text": ["reached (the|your) .*limit", "usage limit", "limit reached", "try again later"]}
+  ]
+}

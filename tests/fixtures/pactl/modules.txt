@@ -1,0 +1,18 @@
+0	module-device-restore		
+1	module-stream-restore		
+2	module-card-restore		
+3	module-augment-properties		
+4	module-switch-on-port-available		
+5	module-udev-detect		
+6	module-native-protocol-unix		
+7	module-default-device-restore		
+8	module-always-sink		
+10	module-intended-roles		
+11	module-suspend-on-idle		
+12	module-systemd-login		
+13	module-position-event-sounds		
+14	module-role-cork		
+15	module-filter-heuristics		
+16	module-filter-apply		
+17	module-null-sink	sink_name=output sink_properties=device.description=output	
+18	module-null-sink	sink_name=input sink_properties=device.description=input	

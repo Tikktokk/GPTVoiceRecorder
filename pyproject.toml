@@ -1,0 +1,14 @@
+[project]
+name = "voicerec"
+version = "0.1.0"
+description = "Remote ChatGPT Voice Recorder: supervisor, recorder and authenticated archive"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "integration: needs a real PulseAudio server and FFmpeg (run in the test container)",
+]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["ignore::DeprecationWarning"]

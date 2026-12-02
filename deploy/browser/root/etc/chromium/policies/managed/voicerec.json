@@ -1,0 +1,9 @@
+{
+  "AudioCaptureAllowedUrls": ["http://127.0.0.1:47811/"],
+  "VideoCaptureAllowed": false,
+  "PasswordManagerEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "AutofillAddressEnabled": false,
+  "MetricsReportingEnabled": false,
+  "BackgroundModeEnabled": false
+}

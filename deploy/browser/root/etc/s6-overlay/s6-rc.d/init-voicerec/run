@@ -1,0 +1,74 @@
+#!/usr/bin/with-contenv bash
+# shellcheck shell=bash
+# One-shot container init for the recorder (runs as root before the desktop starts).
+#  - creates the private runtime dir, the shared IPC dir and the data dirs with tight modes
+#  - generates the per-boot bridge token and the control extension's bridge.json
+#  - sets CHROME_CLI: start page, and the extension only when control is enabled
+# Never loads the control extension for ChatGPT unless gate G0 is recorded as approved.
+
+APP=/opt/voicerec
+PRIV=/run/voicerec
+IPC_DIR="$(dirname "${VOICEREC_IPC_SOCKET:-/run/voicerec-ipc/supervisor.sock}")"
+REC="${VOICEREC_RECORDINGS_DIR:-/srv/voice-recorder/recordings}"
+STATE="${VOICEREC_STATE_DIR:-/srv/voice-recorder/state}"
+PORT="${VOICEREC_BRIDGE_PORT:-47811}"
+TARGET="${VOICEREC_TARGET:-test}"
+G0="${VOICEREC_G0_APPROVED:-false}"
+MODE="${VOICEREC_CONTROL_MODE:-manual}"
+
+log() { echo "[init-voicerec] $*"; }
+
+mkdir -p "$PRIV" "$IPC_DIR" "$REC" "$STATE"
+chown abc:abc "$PRIV" "$IPC_DIR" "$REC" "$STATE"
+chmod 0700 "$PRIV" "$STATE"
+chmod 0750 "$IPC_DIR" "$REC"     # group (PGID) lets the gateway reach the socket and read recordings
+
+# Per-boot bridge token shared only by the supervisor and the extension.
+umask 077
+openssl rand -hex 32 > "$PRIV/bridge-token"
+chown abc:abc "$PRIV/bridge-token"
+chmod 0400 "$PRIV/bridge-token"
+
+START_URL="http://127.0.0.1:${PORT}/testvoice/"
+LOAD_EXTENSION=false
+case "$TARGET" in
+  test)
+    [ "$MODE" = "extension" ] && LOAD_EXTENSION=true
+    ;;
+  chatgpt)
+    if [ "${G0,,}" = "true" ]; then
+      START_URL="https://chatgpt.com/"
+      [ "$MODE" = "extension" ] && LOAD_EXTENSION=true
+    else
+      log "VOICEREC_TARGET=chatgpt needs VOICEREC_G0_APPROVED=true (spec gate G0)."
+      log "Opening the synthetic test page instead; the supervisor will refuse to start."
+    fi
+    ;;
+  *)
+    log "unknown VOICEREC_TARGET=$TARGET; opening the synthetic test page"
+    ;;
+esac
+
+# A container stop kills Chromium; don't greet the owner with a "restore pages" bubble.
+CLI="--hide-crash-restore-bubble $START_URL"
+rm -rf "$PRIV/extension"
+if [ "$LOAD_EXTENSION" = true ]; then
+  cp -r "$APP/app/control/extension" "$PRIV/extension"
+  printf '{"port": %d, "token": "%s"}\n' "$PORT" "$(cat "$PRIV/bridge-token")" > "$PRIV/extension/bridge.json"
+  chown -R abc:abc "$PRIV/extension"
+  chmod -R u=rwX,go= "$PRIV/extension"
+  # Chromium (unbranded Debian build) still honours --load-extension; the feature switch keeps
+  # it working if the build ever adopts Chrome's default of ignoring it.
+  CLI="--load-extension=$PRIV/extension --disable-extensions-except=$PRIV/extension"
+  CLI="$CLI --disable-features=DisableLoadExtensionCommandLineSwitch --hide-crash-restore-bubble $START_URL"
+  log "control extension enabled (target=$TARGET)"
+fi
+if [ -n "${VOICEREC_CHROME_EXTRA_ARGS:-}" ]; then
+  CLI="$VOICEREC_CHROME_EXTRA_ARGS $CLI"
+fi
+# The container environment must stay world-readable: services read it as the desktop user
+# via with-contenv (a 0600 file here silently breaks Selkies' audio sink setup).
+umask 022
+printf '%s' "$CLI" > /run/s6/container_environment/CHROME_CLI
+chmod 0644 /run/s6/container_environment/CHROME_CLI
+log "browser start page: $START_URL"

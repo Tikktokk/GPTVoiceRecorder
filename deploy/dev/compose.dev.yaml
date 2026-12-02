@@ -1,0 +1,19 @@
+# Local development stack (no TLS, loopback only). Never use on a server.
+#   make dev-up      (see deploy/dev/README.md)
+services:
+  browser:
+    environment:
+      SELKIES_ALLOWED_ORIGINS: "http://localhost:8765"
+    volumes:
+      - ./tests:/opt/voicerec/tests:ro      # full-stack test script (tests/stack)
+  gateway:
+    environment:
+      VOICEREC_PUBLIC_ORIGIN: "http://localhost:8765"
+      VOICEREC_DEV_INSECURE_COOKIES: "true"
+  caddy:
+    ports: !override
+      - "127.0.0.1:8765:80"
+    volumes: !override
+      - ./deploy/dev/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config

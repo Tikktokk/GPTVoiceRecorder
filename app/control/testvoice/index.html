@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Test Endpoint</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f6f4; --fg: #1d1d1b; --accent: #2b6cb0; --muted: #6b6b66; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #161615; --fg: #ececea; --accent: #6ea8e6; --muted: #9a9a94; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; padding: 2rem; text-align: center; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  p { color: var(--muted); }
+  button { font: inherit; font-size: 1.2rem; padding: .9rem 2rem; border-radius: 999px; border: 0; cursor: pointer;
+           background: var(--accent); color: #fff; }
+  #state { font-weight: 600; margin: 1.5rem 0; }
+  .banner { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--muted); border-radius: .5rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Synthetic Voice endpoint</h1>
+  <p>Stands in for a provider's Voice mode before G0 approval. While active it plays the
+     microphone back after 1.0 s (the "assistant") and a 660 Hz marker beep every 4 s.</p>
+  <div id="state" role="status">Voice idle</div>
+  <button id="start" aria-label="Start voice mode">Start voice</button>
+  <button id="end" aria-label="End voice mode" hidden>End voice</button>
+  <div id="banner"></div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let ctx = null, stream = null, beepTimer = null;
+  const params = new URLSearchParams(location.search);
+  if (params.get("simulate") === "limit") {
+    $("banner").innerHTML = '<div class="banner">You\'ve reached the usage limit for voice. Try again later.</div>';
+  } else if (params.get("simulate") === "login") {
+    $("banner").innerHTML = '<div class="banner"><button data-voicerec-test="login">Log in</button></div>';
+  }
+  function setActive(on) {
+    $("start").hidden = on; $("end").hidden = !on;
+    $("state").textContent = on ? "Voice active" : "Voice idle";
+  }
+  function beep() {
+    if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 660; g.gain.value = 0.3;
+    o.connect(g).connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.2);
+  }
+  $("start").addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      ctx = new AudioContext({ sampleRate: 48000 });
+      const src = ctx.createMediaStreamSource(stream);
+      const delay = ctx.createDelay(2.0); delay.delayTime.value = 1.0;
+      const gain = ctx.createGain(); gain.gain.value = 0.8;
+      src.connect(delay).connect(gain).connect(ctx.destination);
+      await ctx.resume();
+      beepTimer = setInterval(beep, 4000);
+      setActive(true);
+    } catch (e) {
+      $("state").textContent = "Microphone unavailable: " + e.name;
+    }
+  });
+  $("end").addEventListener("click", async () => {
+    clearInterval(beepTimer); beepTimer = null;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (ctx) await ctx.close();
+    stream = null; ctx = null;
+    setActive(false);
+  });
+})();
+</script>
+</body>
+</html>

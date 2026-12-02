@@ -1,0 +1,34 @@
+# HTTPS entry point. Everything goes through the gateway's authentication:
+#  - /desktop/* (Selkies viewer, incl. WebSocket upgrades) is checked with forward_auth first
+#  - everything else is served by the gateway itself
+# The browser container publishes no ports; its viewer is only reachable from here.
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$VOICEREC_DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@viewer path /desktop /desktop/*
+	handle @viewer {
+		forward_auth gateway:8080 {
+			uri /auth/verify
+		}
+		reverse_proxy browser:3000
+	}
+
+	handle {
+		reverse_proxy gateway:8080
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
